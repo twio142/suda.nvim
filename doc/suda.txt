@@ -1,4 +1,4 @@
-*suda.txt*			Use sudo to read/write files in Vim/Neovim
+*suda.txt*	Read or write files with sudo
 
 Author:  Alisue <lambdalisue@hashnote.net>
 License: MIT license
@@ -6,192 +6,91 @@ License: MIT license
 =============================================================================
 CONTENTS					*suda-contents*
 
-Introduction			|suda-introduction|
-Usage				|suda-usage|
-  Smart-edit			|suda-usage-smart-edit|
-  Windows			|suda-usage-windows|
-Interface			|suda-interface|
-  Command			|suda-interface-command|
-  Function			|suda-interface-function|
-  Variable			|suda-interface-variable|
+INTRODUCTION			|suda-introduction|
+USAGE				|suda-usage|
+SETUP				|suda-setup|
+COMMANDS			|suda-commands|
+SECURITY			|suda-security|
 
 
 =============================================================================
 INTRODUCTION					*suda-introduction*
 
-*suda* is a plugin to read or write files with "sudo" command.
-
-This plugin was built while ":w !sudo tee % > /dev/null" trick does not work
-on Neovim.
+*suda* reads or writes files with sudo. It exists because the
+`:w !sudo tee % > /dev/null` trick does not work in Neovim.
 
 https://github.com/neovim/neovim/issues/1716
 
-This plugin is strongly inspired by sudo.vim but the interfaces was
-aggressively modified for modern Vim script.
+Requires Neovim 0.10 or later.
 
-For Windows users, install mattn/sudo command to enable this plugin.
-
-https://github.com/mattn/sudo
-
-Make sure that the following shows 1.
->
-	: echo executable('sudo')
-<
-|suda| will ask for a password each time sudo is used for reading or writing.
-However, you can set global timestamps in your sudoers configuration, if you
-have sudo version 1.8.21 or higher. This will enable |suda| to reuse an
-existing sudo authentication token. In this case, it will not ask for a
-password if not needed. To enable, configure sudo with this option:
->
-        Defaults timestamp_type = global
-<
-The other types 'ppid', 'kernel' or 'tty' will not allow |suda| to use sudo
-credential caching. Please make sure this is in line with your security
-requirements.
 
 =============================================================================
 USAGE						*suda-usage*
 
-Use |:SudaRead| to open unreadable files like:
+Prefix a path with "suda://" to read or write it with sudo:
 >
-	" Re-open a current file with sudo
-	:SudaRead
-
-	" Open /etc/sudoers with sudo
-	:SudaRead /etc/sudoers
-<
-Or use |:SudaWrite| to write unwritable files like:
->
-	" Forcedly save a current file with sudo
-	:SudaWrite
-
-	" Write contents to /etc/profile with sudo
-	:SudaWrite /etc/profile
-<
-Or directly use "suda://" prefix on |read|, |edit|, |write|, or |saveas| like:
->
-	" Open a current file with sudo
-	:e suda://%
-
-	" Save a current file with sudo
-	:w suda://%
-
-	" Edit /etc/sudoers
 	:e suda:///etc/sudoers
-
-	" Read /etc/sudoers (insert content under the cursor)
 	:r suda:///etc/sudoers
-
-	" Read /etc/sudoers at the end
-	:$r suda:///etc/sudoers
-
-	" Write contents to /etc/profile
 	:w suda:///etc/profile
-
-	" Save contents to /etc/profile
-	:saveas suda:///etc/profile
+	:'<,'>w suda:///etc/profile
 <
-You can change the prompt string by |g:suda#prompt| like:
->
-	" 'Password' in french
-	let g:suda#prompt = 'Mot de passe: '
-<
------------------------------------------------------------------------------
-SMART-EDIT					*suda-usage-smart-edit*
+Or use |:SudaRead| and |:SudaWrite|.
 
-When |g:suda_smart_edit| is true, suda automatically switch a buffer name when
-the target file is not readable or writable.
+When sudo already has valid cached credentials (this needs
+"timestamp_type=global" in sudoers), no password is asked for. Otherwise suda
+prompts with |inputsecret()|.
 
-In short,
->
-	$ vim /etc/hosts
-<
-or
->
-	:e /etc/shadow
-<
-Will open "suda:///etc/hosts" or "suda:///etc/shadow" instead of "/etc/hosts"
-or "/etc/shadow" because that files are not writable or not readable.
-
------------------------------------------------------------------------------
-WINDOWS						*suda-usage-windows*
-
-Install https://github.com/mattn/sudo to enable this plugin in Windows.
-Make sure that the following shows 1.
->
-	: echo executable('sudo')
-<
 
 =============================================================================
-INTERFACE					*suda-interface*
+SETUP						*suda-setup*
 
------------------------------------------------------------------------------
-COMMAND						*suda-interface-command*
+Calling setup() is optional. The "suda://" handlers and commands work without
+it. The defaults are:
+>lua
+	require('suda').setup({
+	  -- Prompt shown when asking for the password.
+	  prompt = 'Password: ',
+	  -- Privilege escalation command. Only "sudo" gets sudo-specific
+	  -- flags (-n, -S, -p); any other command gets just the argv.
+	  executable = 'sudo',
+	  -- Never ask for a password. Use with NOPASSWD or an askpass
+	  -- helper. Use at your own risk.
+	  noninteractive = false,
+	  -- Reopen files that are not readable or not writable as
+	  -- "suda://" buffers automatically.
+	  smart_edit = false,
+	})
+<
+						*suda-smart-edit*
+With "smart_edit" enabled, `nvim /etc/hosts` or `:e /etc/shadow` opens
+"suda:///etc/hosts" or "suda:///etc/shadow" instead, because those files are
+not writable or not readable. It adds a |BufEnter| autocmd that checks every
+buffer once.
 
-						*:SudaRead*
-:SudaRead [{path}]
-	Edit the {path} or re-open the current buffer with sudo.
-	It is equivalent to ":e suda://{path}"
 
-						*:SudaWrite*
-:SudaWrite [{path}]
-	Save content of the current buffer or save it to the {path} with sudo.
-	It is equivalent to ":w suda://{path}"
+=============================================================================
+COMMANDS					*suda-commands*
 
------------------------------------------------------------------------------
-FUNCTION					*suda-interface-function*
+:SudaRead [{path}]				*:SudaRead*
+	Open {path} with sudo, or reopen the current file if {path} is
+	omitted. Equivalent to ":e suda://{path}".
 
-						*suda#system()*
-suda#system({cmd} [, {input}])
-	Like |system()| but execute {cmd} with "sudo".
+:SudaWrite [{path}]				*:SudaWrite*
+	Write the buffer to {path} with sudo, or to the current file if
+	{path} is omitted. Equivalent to ":w suda://{path}".
 
-						*suda#read()*
-suda#read({expr} [, {options}])
-	Insert contents of {expr} below the cursor.
-	The following attributes are available on {options}
 
-	"cmdarg"	|v:cmdarg| passed to |read| command
-	"range"		{range} passed to |read| command
+=============================================================================
+SECURITY					*suda-security*
 
-	A tempfile and |read| command is used to load the content of the
-	{expr} internally.
+The password is read with |inputsecret()|, so it is never shown or added to
+the command-line history. It is kept only in a local variable and sent to
+"sudo -S" on stdin through a pipe. It never appears in a command line and is
+never written to disk.
 
-						*suda#write()*
-suda#write({expr} [, {options}])
-	Write contents of current buffer to {expr}.
-	The following attributes are available on {options}
-
-	"cmdarg"	|v:cmdarg| passed to |write| command
-	"cmdbang"	|v:cmdbang|| passed to |write| command
-	"range"		{range} passed to |write| command
-
-	A tempfile and |write| command is used to dump the content of the
-	buffer internally.
-
------------------------------------------------------------------------------
-VARIABLE					*suda-interface-variable*
-
-*g:suda#executable*
-	A executable of "sudo" command.
-	Default: "sudo"
-
-*g:suda#noninteractive*
-	If set, suda will not prompt you for a password before saving a file.
-	It is suppossed to support a setup with passwordless sudo or doas.
-	Use with care.
-	Default: 0
-
-*g:suda#prompt*
-	A prompt string used to ask password.
-	Default: "Password: "
-
-*g:suda_smart_edit*
-	If set, an |autocmd| is created that performs a heuristic check on
-	every buffer and decides whether to replace it with a suda buffer.
-	The check is done only once for every buffer and it is designed to be
-	optimized as possible so you shouldn't feel any slowdown when openning
-	buffers.
-	Default: 0
+File contents go through a private |tempname()| file, which is deleted
+afterwards. sudo then runs "cat" (read) or "dd" (write) on it. "dd" overwrites
+the target in place, so it keeps its owner and mode.
 
 
 =============================================================================

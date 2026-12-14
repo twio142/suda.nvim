@@ -36,16 +36,20 @@ Or `SudaWrite` to write unwritable files like:
 :SudaWrite /etc/profile
 ```
 
-You can change the prompt string with `g:suda#prompt`.
+Requires Neovim 0.10 or later. Calling `setup()` is optional; these are the defaults:
 
-```vim
-" 'Password' in french
-let g:suda#prompt = 'Mot de passe: '
+```lua
+require('suda').setup({
+  prompt = 'Password: ',   -- e.g. 'Mot de passe: '
+  executable = 'sudo',
+  noninteractive = false,  -- never ask for a password (NOPASSWD / askpass); use at your own risk
+  smart_edit = false,
+})
 ```
 
 ### Smart edit
 
-When `let g:suda_smart_edit = 1` is written in your vimrc, suda automatically switch a buffer name when the target file is not readable or writable.
+With `smart_edit = true`, suda automatically switches a buffer name when the target file is not readable or writable.
 
 In short,
 
@@ -60,16 +64,3 @@ or
 ```
 
 Will open `suda:///etc/hosts` or `suda:///etc/shadow` instead of `/etc/hosts` or `/etc/shadow` because that files are not writable or not readable.
-
-### Windows
-
-Install [mattn/sudo](https://github.com/mattn/sudo) or [gerardog/gsudo](https://github.com/gerardog/gsudo) to enable this plugin in Windows.
-Make sure that the following shows `1`.
-
-```vim
-: echo executable('sudo')
-```
-
-### Use sudo without a password
-
-When `let g:suda#noninteractive = 1` is written in your vimrc, suda won't ask you for a password. Use at your own risk.
