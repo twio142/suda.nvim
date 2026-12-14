@@ -48,6 +48,7 @@ function! suda#systemlist(cmd, ...) abort
       let ask_pass = 0
     endif
   endif
+  let input = a:0 ? a:1 : ''
   if ask_pass == 1
     try
       call inputsave()
@@ -56,8 +57,9 @@ function! suda#systemlist(cmd, ...) abort
       call inputrestore()
     endtry
     let cmd = s:get_command(['-p', '', '-S'], a:cmd)
+    let input = password . "\n" . input
   endif
-  return systemlist(cmd, password . "\n" . (a:0 ? a:1 : ''))
+  return systemlist(cmd, input)
 endfunction
 " {cmd} is a argv list for the process
 " {input} (a:1) is a string to pass as stdin to the command
