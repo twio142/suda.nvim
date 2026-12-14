@@ -64,8 +64,8 @@ it. The defaults are:
 						*suda-touch-id*
 On macOS, when sudo's PAM config enables Touch ID ("pam_tid.so" in
 /etc/pam.d/sudo_local or /etc/pam.d/sudo), suda lets sudo show the Touch ID
-dialog first. If you cancel it, suda falls back to the password prompt. Inside
-tmux, Touch ID needs pam_reattach; without it suda falls back too.
+dialog first. If you cancel it, or Touch ID is unavailable (e.g. in a tmux
+server started over SSH), suda falls back to the password prompt.
 
 						*suda-smart-edit*
 With "smart_edit" enabled, `nvim /etc/hosts` or `:e /etc/shadow` opens
