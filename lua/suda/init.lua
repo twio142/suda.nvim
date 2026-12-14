@@ -83,8 +83,9 @@ function M.run(cmd)
       vim.cmd.redraw()
       vim.api.nvim_echo({ { '[suda] Waiting for Touch ID...' } }, false, {})
       local result = spawn(build({ '-S', '-p', '' }, cmd), '')
-      -- A "sudo:" error means authentication failed; anything else came from {cmd}.
-      if result.code == 0 or not (result.stderr or ''):match('^sudo: ') then
+      -- A "sudo:" line means authentication failed; anything else came from {cmd}.
+      -- sudo -S may print a newline before its message, so look at every line.
+      if result.code == 0 or not ('\n' .. (result.stderr or '')):find('\nsudo: ') then
         return result
       end
     end
