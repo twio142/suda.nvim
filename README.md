@@ -47,6 +47,8 @@ require('suda').setup({
 })
 ```
 
+On macOS, if Touch ID is enabled for sudo (`pam_tid.so` in `/etc/pam.d/sudo_local`), suda tries it before asking for the password.
+
 ### Smart edit
 
 With `smart_edit = true`, suda automatically switches a buffer name when the target file is not readable or writable.

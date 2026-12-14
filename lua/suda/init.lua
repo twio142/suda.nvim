@@ -33,6 +33,26 @@ local function spawn(argv, stdin)
   return vim.system(argv, { stdin = stdin or false, text = false }):wait()
 end
 
+local pam_tid_configured
+-- True when sudo's PAM stack on macOS includes pam_tid.so (Touch ID).
+local function touch_id_available()
+  if not (is_sudo() and vim.fn.has('mac') == 1) then
+    return false
+  end
+  if pam_tid_configured == nil then
+    pam_tid_configured = false
+    for _, file in ipairs({ '/etc/pam.d/sudo_local', '/etc/pam.d/sudo' }) do
+      local ok, lines = pcall(vim.fn.readfile, file)
+      for _, line in ipairs(ok and lines or {}) do
+        if line:match('^%s*auth%s+%S+%s+pam_tid%.so') then
+          pam_tid_configured = true
+        end
+      end
+    end
+  end
+  return pam_tid_configured
+end
+
 local function ask_password()
   vim.fn.inputsave()
   vim.cmd.redraw()
@@ -56,6 +76,17 @@ function M.run(cmd)
     -- A still-valid sudo timestamp (timestamp_type=global) means no password is needed.
     if spawn(build({ '-n' }, { 'true' })).code == 0 then
       return spawn(build({ '-n' }, cmd))
+    end
+    if touch_id_available() then
+      -- pam_tid shows the Touch ID dialog itself. With -S and empty stdin, a cancelled
+      -- dialog falls through to a password read that hits EOF instead of the terminal.
+      vim.cmd.redraw()
+      vim.api.nvim_echo({ { '[suda] Waiting for Touch ID...' } }, false, {})
+      local result = spawn(build({ '-S', '-p', '' }, cmd), '')
+      -- A "sudo:" error means authentication failed; anything else came from {cmd}.
+      if result.code == 0 or not (result.stderr or ''):match('^sudo: ') then
+        return result
+      end
     end
   else
     local result = spawn(build({}, cmd))
